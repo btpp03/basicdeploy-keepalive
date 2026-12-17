@@ -1,0 +1,32 @@
+name: keepalive
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/keepalive.yml'
+
+concurrency:
+  group: bd-keepalive
+  cancel-in-progress: false
+
+jobs:
+  wake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: touch basicdeploy container (503 while waking is expected)
+        run: |
+          set +e
+          URL="https://fe3amh7k.basicdeploy.com/healthz"
+          for i in 1 2 3 4 5 6; do
+            code=$(curl -sS -o /tmp/bd.out -m 30 -w '%{http_code}' "$URL")
+            echo "attempt $i -> http=$code"
+            if [ "$code" = "200" ]; then break; fi
+            sleep 5
+          done
+          echo "--- body head ---"
+          head -c 160 /tmp/bd.out 2>/dev/null || true
+          echo
+          echo "done: request sent (exit 0 by design; the wake itself is the goal)"
+          exit 0
